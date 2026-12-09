@@ -1,0 +1,429 @@
+{
+  "schema": 1,
+  "verifiedOn": "2026-12-08",
+  "categories": [
+    { "id": "telemetry", "label": "Telemetry" },
+    { "id": "reports", "label": "Error & feedback reports" },
+    { "id": "background", "label": "Background model calls" },
+    { "id": "training", "label": "Training-data sharing" },
+    { "id": "updates", "label": "Auto-update" }
+  ],
+  "agents": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "vendor": "Anthropic",
+      "verifiedVersion": "2.1.337",
+      "detect": { "bins": ["claude"], "paths": ["~/.claude"] },
+      "config": {
+        "format": "json",
+        "defaultDir": "~/.claude",
+        "dirEnv": "CLAUDE_CONFIG_DIR",
+        "file": "settings.json"
+      },
+      "envFromConfig": "env",
+      "notes": [
+        "Only your user settings file and the shell you run offswitch from are read. Managed, project and local settings files can override them and are not checked.",
+        "When the Claude Desktop app starts a session, the environment it builds wins over the env block in settings.json (per the settings reference)."
+      ]
+    },
+    {
+      "id": "codex",
+      "name": "Codex CLI",
+      "vendor": "OpenAI",
+      "verifiedVersion": "0.149.1",
+      "detect": { "bins": ["codex"], "paths": ["~/.codex"] },
+      "config": {
+        "format": "toml",
+        "defaultDir": "~/.codex",
+        "dirEnv": "CODEX_HOME",
+        "file": "config.toml"
+      },
+      "notes": [
+        "Only the user config file is read. Project .codex/config.toml files, named profiles and managed requirements can override it and are not checked."
+      ]
+    },
+    {
+      "id": "gemini-cli",
+      "name": "Gemini CLI",
+      "vendor": "Google",
+      "verifiedVersion": "0.31.0",
+      "detect": { "bins": ["gemini"], "paths": ["~/.gemini"] },
+      "config": {
+        "format": "json",
+        "defaultDir": "~",
+        "dirEnv": "GEMINI_CLI_HOME",
+        "file": ".gemini/settings.json"
+      },
+      "notes": [
+        "Only the user settings file is read. Project .gemini/settings.json and system settings files can override it and are not checked."
+      ]
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "vendor": "Cursor",
+      "verifiedVersion": null,
+      "detect": {
+        "bins": ["cursor", "cursor-agent"],
+        "paths": [
+          "~/.cursor",
+          "~/Library/Application Support/Cursor",
+          "~/.config/Cursor",
+          "/Applications/Cursor.app"
+        ]
+      },
+      "config": null,
+      "notes": [
+        "Detect and guide only: offswitch changes nothing for Cursor. Its privacy setting lives in the app and on the vendor's servers.",
+        "On 2026-12-08 cursor.com/docs redirected to docs.grok.com/build, where the product is called Grok Build. The data-use page was still served from cursor.com."
+      ]
+    }
+  ],
+  "switches": [
+    {
+      "id": "claude-code.telemetry",
+      "agent": "claude-code",
+      "category": "telemetry",
+      "title": "Usage metrics",
+      "mechanism": "DISABLE_TELEMETRY=1 in the env block of settings.json",
+      "default": "on",
+      "detect": [
+        { "env": "DISABLE_TELEMETRY", "is": "set", "state": "off" },
+        { "env": "DO_NOT_TRACK", "is": "true", "state": "off" },
+        { "env": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "is": "set", "state": "off" },
+        { "env": "CLAUDE_CODE_USE_BEDROCK", "is": "true", "state": "off", "why": "off by default on Amazon Bedrock" },
+        { "env": "CLAUDE_CODE_USE_VERTEX", "is": "true", "state": "off", "why": "off by default on Google Cloud" },
+        { "env": "CLAUDE_CODE_USE_FOUNDRY", "is": "true", "state": "off", "why": "off by default on Microsoft Foundry" }
+      ],
+      "apply": { "type": "json-set", "path": ["env", "DISABLE_TELEMETRY"], "value": "1" },
+      "does": "Stops usage metrics (latency, reliability, usage patterns) going to Anthropic and its third-party logging service.",
+      "doesNot": "Does not stop your prompts and code going to the model API (that is the product), and does not stop error reports (separate switch).",
+      "sideEffects": "Also turns off feature-flag fetching, so /ship, /steward, claude import, synced skills and plugins, prompt suggestions and Claude-drafted feedback stop working. Remote Control still works on v2.1.283+ unless your organization requires Trusted Devices.",
+      "source": "https://code.claude.com/docs/en/data-usage#telemetry-services",
+      "source2": "https://code.claude.com/docs/en/env-vars#features-that-need-feature-flag-fetching",
+      "verified": "2026-12-08",
+      "verifiedVersion": "2.1.337",
+      "verifiedHow": "official docs; name found in the installed 2.1.337 binary"
+    },
+    {
+      "id": "claude-code.surveys",
+      "agent": "claude-code",
+      "category": "telemetry",
+      "title": "Session quality surveys",
+      "mechanism": "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1 in the env block of settings.json",
+      "default": "on",
+      "detect": [
+        { "env": "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY", "is": "true", "state": "off" },
+        { "ifOff": "claude-code.telemetry", "state": "off", "why": "off because telemetry is off" }
+      ],
+      "apply": { "type": "json-set", "path": ["env", "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY"], "value": "1" },
+      "does": "Stops the \"How is Claude doing this session?\" prompt and the follow-up that asks to upload your session transcript.",
+      "doesNot": "Does not change anything else. The rating alone never included your transcript; the upload only happened if you answered Yes.",
+      "source": "https://code.claude.com/docs/en/data-usage#session-quality-surveys",
+      "verified": "2026-12-08",
+      "verifiedVersion": "2.1.337",
+      "verifiedHow": "official docs; name found in the installed 2.1.337 binary"
+    },
+    {
+      "id": "claude-code.error-reports",
+      "agent": "claude-code",
+      "category": "reports",
+      "title": "Error reports",
+      "mechanism": "DISABLE_ERROR_REPORTING=1 in the env block of settings.json",
+      "default": "on",
+      "defaultNote": "on for Pro, Max and Ultra sign-ins on v2.1.198+, off for API-key use; offswitch cannot tell which without reading your credentials, which it never does",
+      "detect": [
+        { "env": "DISABLE_ERROR_REPORTING", "is": "set", "state": "off" },
+        { "env": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "is": "set", "state": "off" },
+        { "env": "CLAUDE_CODE_USE_BEDROCK", "is": "true", "state": "off", "why": "off by default on Amazon Bedrock" },
+        { "env": "CLAUDE_CODE_USE_VERTEX", "is": "true", "state": "off", "why": "off by default on Google Cloud" },
+        { "env": "CLAUDE_CODE_USE_FOUNDRY", "is": "true", "state": "off", "why": "off by default on Microsoft Foundry" }
+      ],
+      "apply": { "type": "json-set", "path": ["env", "DISABLE_ERROR_REPORTING"], "value": "1" },
+      "does": "Stops error messages and stack traces from Claude Code's own internals going to a third-party error tracking service.",
+      "doesNot": "Does not stop usage metrics (separate switch). Does not turn off feature flags.",
+      "source": "https://code.claude.com/docs/en/data-usage#telemetry-services",
+      "verified": "2026-12-08",
+      "verifiedVersion": "2.1.337",
+      "verifiedHow": "official docs; name found in the installed 2.1.337 binary"
+    },
+    {
+      "id": "claude-code.feedback",
+      "agent": "claude-code",
+      "category": "reports",
+      "title": "/feedback and drafted bug reports",
+      "mechanism": "DISABLE_FEEDBACK_COMMAND=1 in the env block of settings.json",
+      "default": "on",
+      "detect": [
+        { "env": "DISABLE_FEEDBACK_COMMAND", "is": "true", "state": "off" },
+        { "env": "DISABLE_BUG_COMMAND", "is": "true", "state": "off" },
+        { "env": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "is": "set", "state": "off" }
+      ],
+      "apply": { "type": "json-set", "path": ["env", "DISABLE_FEEDBACK_COMMAND"], "value": "1" },
+      "does": "Removes /feedback, /bug and /share, and stops Claude drafting feedback reports for you with the SendFeedback tool (drafts are written by the model, on your tokens).",
+      "doesNot": "Nothing was sent automatically before: a report only went to Anthropic when you chose to send it. This removes the option.",
+      "source": "https://code.claude.com/docs/en/env-vars",
+      "source2": "https://code.claude.com/docs/en/tools-reference#sendfeedback-tool-behavior",
+      "verified": "2026-12-08",
+      "verifiedVersion": "2.1.337",
+      "verifiedHow": "official docs; name found in the installed 2.1.337 binary"
+    },
+    {
+      "id": "claude-code.prompt-suggestions",
+      "agent": "claude-code",
+      "category": "background",
+      "title": "Prompt suggestions",
+      "mechanism": "promptSuggestionEnabled: false in settings.json",
+      "default": "on",
+      "detect": [
+        { "env": "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION", "is": "false", "state": "off" },
+        { "env": "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION", "is": "true", "state": "on", "why": "forced on" },
+        { "ifOff": "claude-code.telemetry", "state": "off", "why": "off because telemetry is off" },
+        { "key": ["promptSuggestionEnabled"], "equals": false, "state": "off" }
+      ],
+      "apply": { "type": "json-set", "path": ["promptSuggestionEnabled"], "value": false },
+      "does": "Stops the grayed-out next-prompt predictions. Each one is a background request to your session's model that counts toward your usage limits or API bill.",
+      "doesNot": "Does not stop any other background request.",
+      "source": "https://code.claude.com/docs/en/settings-reference#promptsuggestionenabled",
+      "source2": "https://code.claude.com/docs/en/interactive-mode#prompt-suggestions",
+      "verified": "2026-12-08",
+      "verifiedVersion": "2.1.337",
+      "verifiedHow": "official docs; key found in the installed 2.1.337 binary"
+    },
+    {
+      "id": "claude-code.session-recap",
+      "agent": "claude-code",
+      "category": "background",
+      "title": "Session recap while away",
+      "mechanism": "awaySummaryEnabled: false in settings.json",
+      "default": "on",
+      "detect": [
+        { "env": "CLAUDE_CODE_ENABLE_AWAY_SUMMARY", "is": "false", "state": "off" },
+        { "env": "CLAUDE_CODE_ENABLE_AWAY_SUMMARY", "is": "true", "state": "on", "why": "forced on" },
+        { "key": ["awaySummaryEnabled"], "equals": false, "state": "off" }
+      ],
+      "apply": { "type": "json-set", "path": ["awaySummaryEnabled"], "value": false },
+      "does": "Stops the one-line recap that Claude Code generates in the background after about three minutes away from the terminal.",
+      "doesNot": "Does not remove /recap, which still runs when you ask for it.",
+      "source": "https://code.claude.com/docs/en/settings-reference#awaysummaryenabled",
+      "source2": "https://code.claude.com/docs/en/interactive-mode#session-recap",
+      "verified": "2026-12-08",
+      "verifiedVersion": "2.1.337",
+      "verifiedHow": "official docs; key found in the installed 2.1.337 binary"
+    },
+    {
+      "id": "claude-code.session-title",
+      "agent": "claude-code",
+      "category": "background",
+      "title": "Session-title generation",
+      "mechanism": "CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1 in the env block of settings.json",
+      "default": "on",
+      "detect": [
+        { "env": "CLAUDE_CODE_DISABLE_TERMINAL_TITLE", "is": "true", "state": "off" }
+      ],
+      "apply": { "type": "json-set", "path": ["env", "CLAUDE_CODE_DISABLE_TERMINAL_TITLE"], "value": "1" },
+      "does": "Skips the background small-model request that writes a title for each session.",
+      "doesNot": "Does not stop other background requests.",
+      "sideEffects": "Your terminal tab title no longer updates from the conversation, and session status reports to the terminal turn off.",
+      "source": "https://code.claude.com/docs/en/env-vars",
+      "verified": "2026-12-08",
+      "verifiedVersion": "2.1.337",
+      "verifiedHow": "official docs; name found in the installed 2.1.337 binary"
+    },
+    {
+      "id": "claude-code.training",
+      "agent": "claude-code",
+      "category": "training",
+      "title": "Model training on your data",
+      "mechanism": "account setting on claude.ai (not a local file)",
+      "manual": {
+        "url": "https://claude.ai/settings/data-privacy-controls",
+        "short": "claude.ai/settings/data-privacy-controls",
+        "steps": "Open the link while signed in and turn off the model-improvement setting."
+      },
+      "does": "On Free, Pro, Max and Ultra plans, Anthropic trains on your Claude Code data while this account setting is on. Turning it off also shortens retention from 5 years to 30 days.",
+      "doesNot": "Team, Enterprise and API use is not trained on by default, so there is nothing to change there.",
+      "source": "https://code.claude.com/docs/en/data-usage#data-training-policy",
+      "verified": "2026-12-08",
+      "verifiedVersion": null,
+      "verifiedHow": "official docs; the setting is on Anthropic's servers and cannot be read locally"
+    },
+    {
+      "id": "claude-code.auto-update",
+      "agent": "claude-code",
+      "category": "updates",
+      "title": "Background auto-update",
+      "mechanism": "DISABLE_AUTOUPDATER=1 in the env block of settings.json",
+      "default": "on",
+      "defaultNote": "Homebrew, WinGet, apt, dnf and apk installs do not auto-update by default",
+      "detect": [
+        { "env": "DISABLE_AUTOUPDATER", "is": "true", "state": "off" },
+        { "env": "DISABLE_UPDATES", "is": "true", "state": "off" },
+        { "env": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "is": "set", "state": "off" }
+      ],
+      "apply": { "type": "json-set", "path": ["env", "DISABLE_AUTOUPDATER"], "value": "1" },
+      "does": "Stops Claude Code downloading and installing new versions in the background.",
+      "doesNot": "Does not block updates you start yourself with claude update.",
+      "sideEffects": "You stop receiving security fixes until you update by hand.",
+      "source": "https://code.claude.com/docs/en/setup#auto-updates",
+      "source2": "https://code.claude.com/docs/en/env-vars",
+      "verified": "2026-12-08",
+      "verifiedVersion": "2.1.337",
+      "verifiedHow": "official docs; name found in the installed 2.1.337 binary"
+    },
+
+    {
+      "id": "codex.analytics",
+      "agent": "codex",
+      "category": "telemetry",
+      "title": "Usage and health analytics",
+      "mechanism": "[analytics] enabled = false in config.toml",
+      "default": "on",
+      "detect": [
+        { "key": ["analytics", "enabled"], "equals": false, "state": "off" }
+      ],
+      "apply": { "type": "toml-set", "table": ["analytics"], "key": "enabled", "value": false },
+      "does": "Stops the anonymous usage and health data Codex sends to OpenAI by default (the built-in Statsig metrics exporter).",
+      "doesNot": "Does not stop an OpenTelemetry exporter you configured yourself under [otel], and does not stop prompts going to the model.",
+      "source": "https://developers.openai.com/codex/config-advanced#metrics",
+      "source2": "https://developers.openai.com/codex/config-reference",
+      "verified": "2026-12-08",
+      "verifiedVersion": "0.149.1",
+      "verifiedHow": "official docs; key found in the installed 0.149.1 binary"
+    },
+    {
+      "id": "codex.feedback",
+      "agent": "codex",
+      "category": "reports",
+      "title": "/feedback uploads",
+      "mechanism": "[feedback] enabled = false in config.toml",
+      "default": "on",
+      "detect": [
+        { "key": ["feedback", "enabled"], "equals": false, "state": "off" }
+      ],
+      "apply": { "type": "toml-set", "table": ["feedback"], "key": "enabled", "value": false },
+      "does": "Turns off feedback uploads from /feedback in the Codex CLI, the ChatGPT desktop app and the IDE extension on this machine.",
+      "doesNot": "Nothing was sent automatically before: /feedback only uploads when you run it. This removes the option.",
+      "source": "https://developers.openai.com/codex/config-advanced#feedback-controls",
+      "source2": "https://developers.openai.com/codex/config-reference",
+      "verified": "2026-12-08",
+      "verifiedVersion": "0.149.1",
+      "verifiedHow": "official docs; key found in the installed 0.149.1 binary"
+    },
+    {
+      "id": "codex.training",
+      "agent": "codex",
+      "category": "training",
+      "title": "Model training on your data",
+      "mechanism": "account setting in ChatGPT (not a local file)",
+      "manual": {
+        "url": "https://help.openai.com/en/articles/7730893-data-controls-in-chatgpt",
+        "short": "ChatGPT > Settings > Data controls",
+        "steps": "In ChatGPT open Settings, then Data controls, and turn off \"Improve the model for everyone\"."
+      },
+      "does": "With a personal ChatGPT account, your ChatGPT model-training preference also applies to your Codex conversations. It is on by default on Free, Plus and Pro.",
+      "doesNot": "This is an account-side setting. offswitch cannot read or change it.",
+      "source": "https://help.openai.com/en/articles/5722486-how-your-data-is-used-to-improve-model-performance",
+      "verified": "2026-12-08",
+      "verifiedVersion": null,
+      "verifiedHow": "official help-center article; the setting is on OpenAI's servers and cannot be read locally"
+    },
+    {
+      "id": "codex.update-check",
+      "agent": "codex",
+      "category": "updates",
+      "title": "Update check on startup",
+      "mechanism": "check_for_update_on_startup = false in config.toml",
+      "default": "on",
+      "detect": [
+        { "key": ["check_for_update_on_startup"], "equals": false, "state": "off" }
+      ],
+      "apply": { "type": "toml-set", "table": [], "key": "check_for_update_on_startup", "value": false },
+      "does": "Stops Codex checking for a new version each time it starts.",
+      "doesNot": "The docs describe only the startup check. Whether this key also stops any other updater in newer releases is not verified.",
+      "sideEffects": "You stop being told about new versions, which carry security fixes. OpenAI's reference says to set it to false only when updates are centrally managed.",
+      "source": "https://developers.openai.com/codex/config-reference",
+      "verified": "2026-12-08",
+      "verifiedVersion": "0.149.1",
+      "verifiedHow": "official docs; key found in the installed 0.149.1 binary"
+    },
+
+    {
+      "id": "gemini-cli.usage-statistics",
+      "agent": "gemini-cli",
+      "category": "telemetry",
+      "title": "Usage statistics",
+      "mechanism": "privacy.usageStatisticsEnabled: false in settings.json",
+      "default": "on",
+      "detect": [
+        { "key": ["privacy", "usageStatisticsEnabled"], "equals": false, "state": "off" }
+      ],
+      "apply": { "type": "json-set", "path": ["privacy", "usageStatisticsEnabled"], "value": false },
+      "does": "Stops usage statistics going to Google: tool-call names and timings, model and duration of each API request, and CLI configuration.",
+      "doesNot": "Does not stop prompts going to the model, and does not change OpenTelemetry export you set up yourself under telemetry.",
+      "sideEffects": "Needs a restart of Gemini CLI.",
+      "source": "https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/configuration.md#usage-statistics",
+      "verified": "2026-12-08",
+      "verifiedVersion": "0.31.0",
+      "verifiedHow": "official docs; key found in the settings schema of the installed 0.31.0 package"
+    },
+    {
+      "id": "gemini-cli.training",
+      "agent": "gemini-cli",
+      "category": "training",
+      "title": "Data use for service improvement",
+      "mechanism": "/privacy command inside Gemini CLI (not a local file)",
+      "manual": {
+        "url": "https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/commands.md",
+        "short": "run /privacy inside gemini",
+        "steps": "Start gemini, run /privacy, and choose not to consent to data collection for service improvement."
+      },
+      "does": "The /privacy command shows the privacy notice and lets you choose whether your data is collected for service improvement.",
+      "doesNot": "Which notice applies depends on how you sign in (Google account, Gemini API key or Vertex AI). offswitch cannot read or change the choice.",
+      "source": "https://github.com/google-gemini/gemini-cli/blob/main/docs/resources/tos-privacy.md",
+      "verified": "2026-12-08",
+      "verifiedVersion": null,
+      "verifiedHow": "official docs; the choice is stored with your Google account and cannot be read locally"
+    },
+    {
+      "id": "gemini-cli.auto-update",
+      "agent": "gemini-cli",
+      "category": "updates",
+      "title": "Automatic updates",
+      "mechanism": "general.enableAutoUpdate: false in settings.json",
+      "default": "on",
+      "detect": [
+        { "key": ["general", "enableAutoUpdate"], "equals": false, "state": "off" }
+      ],
+      "apply": { "type": "json-set", "path": ["general", "enableAutoUpdate"], "value": false },
+      "does": "Stops Gemini CLI running the update command by itself when a new version is out.",
+      "doesNot": "Does not hide the update notice: general.enableAutoUpdateNotification stays on, so you still see when a new version exists.",
+      "sideEffects": "You stop receiving security fixes until you update by hand.",
+      "source": "https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/configuration.md",
+      "verified": "2026-12-08",
+      "verifiedVersion": "0.31.0",
+      "verifiedHow": "official docs; key and its use read in the installed 0.31.0 package (handleAutoUpdate.js)"
+    },
+
+    {
+      "id": "cursor.privacy-mode",
+      "agent": "cursor",
+      "category": "training",
+      "title": "Privacy Mode (training on code)",
+      "mechanism": "setting inside the app (not a local file offswitch reads)",
+      "manual": {
+        "url": "https://cursor.com/data-use",
+        "short": "Settings > General > Privacy Mode",
+        "steps": "Open Settings with Cmd+Shift+J (Ctrl+Shift+J), click General, and turn Privacy Mode on."
+      },
+      "does": "With Privacy Mode on, your code is not used for training. With it off, the vendor may use and store code, prompts and editor actions to train its models.",
+      "doesNot": "It does not stop prompts and code context going to model providers when you use AI features. offswitch cannot read or change the setting.",
+      "source": "https://cursor.com/data-use",
+      "source2": "https://docs.grok.com/build/agents-window/help/security-and-privacy/privacy",
+      "verified": "2026-12-08",
+      "verifiedVersion": null,
+      "verifiedHow": "official data-use page and help page; not checked against an installed copy"
+    }
+  ]
+}

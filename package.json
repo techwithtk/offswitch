@@ -1,0 +1,43 @@
+{
+  "name": "offswitch",
+  "version": "0.1.0",
+  "description": "Audit and turn off the default-on telemetry, error reporting, background model calls and auto-updaters of AI coding agents (Claude Code, Codex CLI, Gemini CLI, Cursor).",
+  "license": "MIT",
+  "author": "Taufique Khan",
+  "bin": {
+    "offswitch": "bin/offswitch.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "data",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "demo": "node demo/build-demo.js && vhs demo/.build/demo.tape"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "telemetry",
+    "privacy",
+    "claude-code",
+    "codex",
+    "gemini-cli",
+    "cursor",
+    "coding-agents",
+    "opt-out",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/techwithtk/offswitch.git"
+  },
+  "homepage": "https://github.com/techwithtk/offswitch#readme",
+  "bugs": {
+    "url": "https://github.com/techwithtk/offswitch/issues"
+  }
+}

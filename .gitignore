@@ -1,0 +1,4 @@
+node_modules/
+demo/.build/
+*.tgz
+.DS_Store
